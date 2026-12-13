@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accessible Housing — Prototype Interactif</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F4F5F0;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    const INITIAL_LISTINGS = [
+      {
+        id: 1,
+        title: "Chambre meublée · Founty",
+        fullTitle: "Chambre meublée près de l'université",
+        district: "Founty",
+        city: "Agadir",
+        distance: "8 min à pied · Univ. Ibn Zohr",
+        price: 1800,
+        deposit: 1800,
+        type: "Chambre",
+        verified: true,
+        visio: true,
+        chargesIncluded: true,
+        tags: ["Wi-Fi", "Charges incluses", "Visio"],
+        equipments: ["Wi-Fi fibre", "Meublée", "Charges incluses", "Visite vidéo"],
+        rules: ["Non-fumeur", "Calme après 23h", "Sans animaux"],
+        owner: { name: "Samira El Idrissi", rating: 4.8, reviews: 32, response: "répond en 1h" },
+        review: { author: "Moussa D.", text: "Propre, calme et propriétaire très réactive. Je recommande aux étudiants étrangers." },
+        image: "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80",
+        coords: { top: "42%", left: "48%" }
+      },
+      {
+        id: 2,
+        title: "Studio lumineux · Talborjt",
+        fullTitle: "Studio lumineux au cœur de Talborjt",
+        district: "Talborjt",
+        city: "Agadir",
+        distance: "15 min en bus · ENCG",
+        price: 2700,
+        deposit: 2700,
+        type: "Studio",
+        verified: true,
+        visio: true,
+        chargesIncluded: false,
+        tags: ["Wi-Fi", "Climatisation", "Visio"],
+        equipments: ["Wi-Fi fibre", "Meublé", "Cuisine équipée", "Visite vidéo"],
+        rules: ["Non-fumeur", "Calme après 23h"],
+        owner: { name: "Karim Benali", rating: 4.9, reviews: 19, response: "répond en 30 min" },
+        review: { author: "Léa M.", text: "Quartier très vivant, bus direct vers le campus et aucun frais d'agence." },
+        image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80",
+        coords: { top: "28%", left: "62%" }
+      },
+      {
+        id: 3,
+        title: "Colocation 3 ch. · Hay Salam",
+        fullTitle: "Grande chambre en colocation étudiante",
+        district: "Hay Salam",
+        city: "Agadir",
+        distance: "10 min à pied · Universiapolis",
+        price: 1550,
+        deposit: 1550,
+        type: "Colocation",
+        verified: true,
+        visio: true,
+        chargesIncluded: true,
+        tags: ["Wi-Fi", "Charges incluses", "Coloc vérifiée"],
+        equipments: ["Wi-Fi fibre", "Bureau", "Machine à laver", "Visite vidéo"],
+        rules: ["Étudiants uniquement", "Calme après 23h"],
+        owner: { name: "Fatima Zahra O.", rating: 4.7, reviews: 14, response: "répond en 2h" },
+        review: { author: "Yassine A.", text: "Super ambiance entre étudiants et contrat clair dès le départ." },
+        image: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=800&q=80",
+        coords: { top: "58%", left: "34%" }
+      }
+    ];
+
+    function App() {
+      const [mode, setMode] = useState("student"); // student | onboarding | owner | admin
+      const [studentTab, setStudentTab] = useState("explorer"); // explorer | favoris | messages | guide | profil
+      const [subScreen, setSubScreen] = useState(null); // detail | contract | videoCall
+      const [listings, setListings] = useState(INITIAL_LISTINGS);
+      const [selectedListing, setSelectedListing] = useState(INITIAL_LISTINGS[0]);
+      const [favorites, setFavorites] = useState([1]);
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedType, setSelectedType] = useState("Tous");
+      const [viewMode, setViewMode] = useState("list"); // list | map
+      const [toast, setToast] = useState(null);
+
+      // Chat & Visit state
+      const [visitMode, setVisitMode] = useState("Appel vidéo");
+      const [visitDay, setVisitDay] = useState("Mar 13");
+      const [visitTime, setVisitTime] = useState("18:30");
+      const [chatInput, setChatInput] = useState("");
+      const [messages, setMessages] = useState([
+        { from: "owner", text: "Bonjour ! La chambre à Founty est toujours disponible pour septembre." },
+        { from: "me", text: "Super, je suis en France. Une visite vidéo est possible ?" },
+        { from: "owner", text: "Oui, avec plaisir. Choisissez un créneau ci-dessous 👇" }
+      ]);
+
+      // Contract & Payment state
+      const [currency, setCurrency] = useState("MAD");
+      const [paymentMethod, setPaymentMethod] = useState("Carte bancaire");
+      const [paid, setPaid] = useState(false);
+
+      // Foreign mode checklist
+      const [docsChecked, setDocsChecked] = useState({ passeport: true, attestation: true, carte: false, assurance: false });
+
+      // Onboarding & KYC state
+      const [onboardingStep, setOnboardingStep] = useState(1);
+      const [lang, setLang] = useState("Français");
+      const [role, setRole] = useState("Étudiant");
+      const [otp, setOtp] = useState(["4", "8", "2", "9", "1", "0"]);
+      const [studentCardUploaded, setStudentCardUploaded] = useState(true);
+
+      // Owner form state
+      const [ownerTitle, setOwnerTitle] = useState("Chambre étudiante · Hay Dakhla");
+      const [ownerPrice, setOwnerPrice] = useState(1700);
+      const [ownerDeposit, setOwnerDeposit] = useState(1700);
+      const [ownerCharges, setOwnerCharges] = useState(true);
+      const [ownerVisio, setOwnerVisio] = useState(true);
+
+      // Admin queue state
+      const [verifications, setVerifications] = useState([
+        { id: 1, name: "Léa Martin", docs: "Passeport + Carte étudiante", time: "Il y a 12 min", status: "En attente" },
+        { id: 2, name: "Yassine Amrani", docs: "CIN + Carte étudiante", time: "Il y a 40 min", status: "En attente" },
+        { id: 3, name: "Moussa Diop", docs: "Passeport (image floue)", time: "Il y a 1 h", status: "À corriger" }
+      ]);
+      const [selectedUserIdx, setSelectedUserIdx] = useState(0);
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 3200);
+      };
+
+      const toggleFavorite = (id, e) => {
+        if (e) e.stopPropagation();
+        setFavorites((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
+      };
+
+      const filteredListings = listings.filter((item) => {
+        const matchesType = selectedType === "Tous" || item.type === selectedType;
+        const matchesQuery =
+          item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          item.distance.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          item.district.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesType && matchesQuery;
+      });
+
+      const formatPrice = (mad) => {
+        if (currency === "EUR") return `${Math.round(mad * 0.092)} €`;
+        if (currency === "USD") return `${Math.round(mad * 0.10)} $`;
+        return `${mad.toLocaleString("fr-FR")} MAD`;
+      };
+
+      const handlePublishListing = () => {
+        const newListing = {
+          id: Date.now(),
+          title: ownerTitle || "Chambre meublée · Agadir",
+          fullTitle: ownerTitle || "Chambre meublée près du campus",
+          district: "Hay Dakhla",
+          city: "Agadir",
+          distance: "7 min à pied · Univ. Ibn Zohr",
+          price: Number(ownerPrice) || 1700,
+          deposit: Number(ownerDeposit) || 1700,
+          type: "Chambre",
+          verified: true,
+          visio: ownerVisio,
+          chargesIncluded: ownerCharges,
+          tags: ["Wi-Fi", ...(ownerCharges ? ["Charges incluses"] : []), ...(ownerVisio ? ["Visio"] : [])],
+          equipments: ["Wi-Fi fibre", "Meublée", ...(ownerCharges ? ["Charges incluses"] : []), ...(ownerVisio ? ["Visite vidéo"] : [])],
+          rules: ["Non-fumeur", "Calme après 23h"],
+          owner: { name: "Samira El Idrissi", rating: 4.8, reviews: 32, response: "répond en 1h" },
+          review: { author: "Nouveau bien", text: "Annonce vérifiée par l'équipe Accessible Housing." },
+          image: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80",
+          coords: { top: "50%", left: "55%" }
+        };
+        setListings([newListing, ...listings]);
+        setMode("student");
+        setStudentTab("explorer");
+        setSubScreen(null);
+        showToast("Annonce publiée et visible dans le catalogue étudiant !");
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col items-center pb-10">
+          {/* Top Switcher Bar for Jury / Demo */}
+          <div className="w-full bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-sm">
+            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#0B6E5B] text-white flex items-center justify-center font-extrabold text-lg">
+                  AH
+                </div>
+                <div>
+                  <div className="font-bold text-slate-900 text-sm leading-tight">Accessible Housing</div>
+                  <div className="text-[11px] text-slate-500">Prototype interactif · Pilote Agadir</div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                {[
+                  { id: "student", label: "📱 App Étudiant" },
+                  { id: "onboarding", label: "🔐 Onboarding & KYC" },
+                  { id: "owner", label: "🏠 Espace Propriétaire" },
+                  { id: "admin", label: "🛡️ Back-Office Admin" }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => { setMode(tab.id); setSubScreen(null); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      mode === tab.id
+                        ? "bg-[#0B6E5B] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Toast Notification */}
+          {toast && (
+            <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2">
+              <span className="text-emerald-400">✓</span> {toast}
+            </div>
+          )}
+
+          {/* ================= ADMIN BACK-OFFICE VIEW (WIDE) ================= */}
+          {mode === "admin" && (
+            <div className="w-full max-w-5xl mx-auto mt-6 px-4">
+              <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#0B6E5B]">Console de modération</span>
+                    <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">File de vérification d'identité</h1>
+                    <p className="text-sm text-slate-500">Vérifiez manuellement CIN/Passeport et carte d'étudiant (conformité loi 09-08).</p>
+                  </div>
+                  <div className="flex gap-3">
+                    <div className="bg-amber-50 border border-amber-200 px-4 py-2 rounded-2xl text-center">
+                      <div className="text-xl font-extrabold text-amber-700">{verifications.filter(v => v.status === "En attente").length}</div>
+                      <div className="text-[11px] font-medium text-amber-800">En attente</div>
+                    </div>
+                    <div className="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl text-center">
+                      <div className="text-xl font-extrabold text-[#0B6E5B]">{42 + verifications.filter(v => v.status === "Approuvé").length}</div>
+                      <div className="text-[11px] font-medium text-emerald-800">Vérifiés aujourd'hui</div>
+                    </div>
+                    <div className="bg-rose-50 border border-rose-200 px-4 py-2 rounded-2xl text-center">
+                      <div className="text-xl font-extrabold text-rose-700">5</div>
+                      <div className="text-[11px] font-medium text-rose-800">Signalements</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-12">
+                  {/* Queue list */}
+                  <div className="md:col-span-5 border-r border-slate-100 p-4 space-y-2.5 bg-slate-50/50">
+                    {verifications.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        onClick={() => setSelectedUserIdx(idx)}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+                          selectedUserIdx === idx
+                            ? "bg-white border-[#0B6E5B] shadow-sm"
+                            : "bg-white/70 border-slate-200 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900 text-sm">{item.name}</span>
+                          <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                            item.status === "Approuvé"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : item.status === "Rejeté"
+                              ? "bg-rose-100 text-rose-800"
+                              : item.status === "À corriger"
+                              ? "bg-orange-100 text-orange-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}>
+                            {item.status}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">{item.docs} · {item.time}</div>
+                      </div>
+                    ))}
+
+                    <div className="mt-4 p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200">
+                      <div className="text-xs font-bold text-rose-800 mb-1">⚠️ Signalements récents</div>
+                      <p className="text-xs text-rose-700">• Studio Hay Mohammadi — prix suspect, demande d'acompte avant visite</p>
+                      <p className="text-xs text-rose-700 mt-1">• Chambre Founty — photos non conformes</p>
+                    </div>
+                  </div>
+
+                  {/* Document Inspector */}
+                  <div className="md:col-span-7 p-6">
+                    {verifications[selectedUserIdx] && (
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h2 className="text-lg font-bold text-slate-900">{verifications[selectedUserIdx].name}</h2>
+                            <p className="text-xs text-slate-500">Dossier soumis : {verifications[selectedUserIdx].docs}</p>
+                          </div>
+                          <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-full font-medium">
+                            Universiapolis / Ibn Zohr
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 mb-5">
+                          <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50 flex flex-col items-center justify-center h-36">
+                            <span className="text-2xl mb-1">🪪</span>
+                            <span className="text-xs font-bold text-slate-700">Passeport / CIN</span>
+                            <span className="text-[11px] text-emerald-600 font-medium mt-1">Document chiffré · Lisible</span>
+                          </div>
+                          <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50 flex flex-col items-center justify-center h-36">
+                            <span className="text-2xl mb-1">🎓</span>
+                            <span className="text-xs font-bold text-slate-700">Carte d'étudiant 2026</span>
+                            <span className="text-[11px] text-emerald-600 font-medium mt-1">Inscription confirmée</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 mb-6 text-xs text-slate-700 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
+                          <div className="font-semibold text-emerald-900">✓ Nom correspond au profil</div>
+                          <div className="font-semibold text-emerald-900">✓ Document lisible et valide</div>
+                          <div className="font-semibold text-emerald-900">✓ Établissement universitaire confirmé</div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-3">
+                          <button
+                            onClick={() => {
+                              const updated = [...verifications];
+                              updated[selectedUserIdx].status = "Approuvé";
+                              setVerifications(updated);
+                              showToast(`Badge Vérifié attribué à ${updated[selectedUserIdx].name}`);
+                            }}
+                            className="flex-1 bg-[#0B6E5B] hover:bg-[#095748] text-white font-bold py-2.5 px-4 rounded-xl text-sm transition"
+                          >
+                            ✓ Approuver et attribuer le badge
+                          </button>
+                          <button
+                            onClick={() => {
+                              const updated = [...verifications];
+                              updated[selectedUserIdx].status = "Rejeté";
+                              setVerifications(updated);
+                              showToast(`Dossier rejeté avec notification de correction.`);
+                            }}
+                            className="bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold py-2.5 px-4 rounded-xl text-sm transition"
+                          >
+                            Rejeter
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= MOBILE FRAME FOR STUDENT / ONBOARDING / OWNER ================= */}
+          {mode !== "admin" && (
+            <div className="mt-6 w-full max-w-[410px] bg-[#FAF9F5] rounded-[38px] shadow-2xl border-[7px] border-slate-900 overflow-hidden flex flex-col min-h-[760px] relative">
+              {/* Notch */}
+              <div className="w-32 h-5 bg-slate-900 rounded-b-2xl mx-auto"></div>
+
+              {/* ---------------- MODE: ONBOARDING & KYC (Écrans 8 & 9) ---------------- */}
+              {mode === "onboarding" && (
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  {onboardingStep === 1 ? (
+                    <div>
+                      <div className="flex items-center justify-between mb-6">
+                        <div className="flex items-center gap-2">
+                          <span className="w-8 h-8 rounded-lg bg-[#0B6E5B] text-white flex items-center justify-center font-bold text-sm">🏠</span>
+                          <span className="font-bold text-slate-900 text-sm">Accessible Housing</span>
+                        </div>
+                        <span className="text-xs font-bold bg-white border border-slate-200 px-2.5 py-1 rounded-full">MAD ▾</span>
+                      </div>
+
+                      <h1 className="text-2xl font-extrabold text-slate-900 leading-tight">
+                        Trouvez un logement sûr près de votre université.
+                      </h1>
+                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                        Agadir, Casablanca, Rabat, Marrakech, Fès — propriétaires vérifiés, prix transparents.
+                      </p>
+
+                      <div className="mt-5">
+                        <label className="text-xs font-bold text-slate-700">Langue · Language · اللغة</label>
+                        <div className="grid grid-cols-3 gap-2 mt-2">
+                          {["Français", "English", "العربية"].map((l) => (
+                            <button
+                              key={l}
+                              onClick={() => setLang(l)}
+                              className={`py-2 rounded-xl text-xs font-bold border transition ${
+                                lang === l
+                                  ? "bg-[#0B6E5B] text-white border-[#0B6E5B]"
+                                  : "bg-white text-slate-700 border-slate-200"
+                              }`}
+                            >
+                              {l}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-5">
+                        <label className="text-xs font-bold text-slate-700">Je suis...</label>
+                        <div className="grid grid-cols-2 gap-3 mt-2">
+                          {[
+                            { id: "Étudiant", icon: "🎓", desc: "Je cherche un logement" },
+                            { id: "Propriétaire", icon: "🔑", desc: "Je loue mon bien" }
+                          ].map((r) => (
+                            <div
+                              key={r.id}
+                              onClick={() => setRole(r.id)}
+                              className={`p-3.5 rounded-2xl border-2 cursor-pointer transition ${
+                                role === r.id
+                                  ? "border-[#0B6E5B] bg-emerald-50/40"
+                                  : "border-slate-200 bg-white"
+                              }`}
+                            >
+                              <div className="flex justify-between items-center">
+                                <span className="text-xl">{r.icon}</span>
+                                {role === r.id && <span className="text-[#0B6E5B] font-bold">✓</span>}
+                              </div>
+                              <div className="font-bold text-sm text-slate-900 mt-2">{r.id}</div>
+                              <div className="text-[11px] text-slate-500">{r.desc}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-5 bg-white p-4 rounded-2xl border border-slate-200">
+                        <label className="text-xs font-bold text-slate-700">Téléphone</label>
+                        <div className="flex gap-2 mt-1.5">
+                          <span className="bg-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-700">🇲🇦 +212</span>
+                          <input
+                            type="text"
+                            defaultValue="6 12 34 56 78"
+                            className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"
+                          />
+                        </div>
+                        <label className="text-xs font-bold text-slate-700 block mt-3">Code SMS (OTP)</label>
+                        <div className="grid grid-cols-6 gap-1.5 mt-1.5">
+                          {otp.map((digit, i) => (
+                            <input
+                              key={i}
+                              maxLength={1}
+                              value={digit}
+                              onChange={(e) => {
+                                const copy = [...otp];
+                                copy[i] = e.target.value;
+                                setOtp(copy);
+                              }}
+                              className="h-9 text-center font-bold text-sm border border-[#0B6E5B] rounded-lg bg-emerald-50/30"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <button
+                        onClick={() => setOnboardingStep(1)}
+                        className="text-xs font-bold text-slate-600 mb-3 flex items-center gap-1"
+                      >
+                        ← Étape 2 sur 3
+                      </button>
+                      <h2 className="text-xl font-extrabold text-slate-900">Vérifiez votre identité</h2>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Obtenez le badge Vérifié pour rassurer propriétaires et étudiants.
+                      </p>
+
+                      <div className="mt-4 bg-white p-4 rounded-2xl border border-slate-200">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">1. CIN ou Passeport</span>
+                          <span className="text-[11px] font-bold text-[#0B6E5B] bg-emerald-50 px-2 py-0.5 rounded-full">✓ Envoyé</span>
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">cin_recto.jpg · 1,2 Mo</div>
+                      </div>
+
+                      <div className="mt-3 bg-white p-4 rounded-2xl border border-slate-200">
+                        <span className="text-xs font-bold text-slate-800">2. Carte d'étudiant ou e-mail universitaire</span>
+                        <div
+                          onClick={() => setStudentCardUploaded(!studentCardUploaded)}
+                          className="mt-2 border-2 border-dashed border-[#0B6E5B]/40 bg-emerald-50/30 rounded-2xl p-5 text-center cursor-pointer"
+                        >
+                          <div className="text-2xl mb-1">{studentCardUploaded ? "✅" : "☁️"}</div>
+                          <div className="text-xs font-bold text-slate-800">
+                            {studentCardUploaded ? "carte_etudiant_ibnzohr.pdf téléversée" : "Appuyez pour téléverser"}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">JPG, PNG ou PDF · 5 Mo max</div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 bg-amber-50 border border-amber-200 p-3 rounded-2xl text-[11px] text-amber-900">
+                        🛡️ Vos documents sont chiffrés et vus uniquement par notre équipe (Loi 09-08). Vérification sous 24 h.
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-6">
+                    {onboardingStep === 1 ? (
+                      <button
+                        onClick={() => setOnboardingStep(2)}
+                        className="w-full bg-[#0B6E5B] text-white font-bold py-3 rounded-2xl text-sm shadow-md"
+                      >
+                        Continuer →
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setMode("student");
+                          setStudentTab("explorer");
+                          showToast("Profil vérifié envoyé ! Bienvenue sur Accessible Housing.");
+                        }}
+                        className="w-full bg-[#0B6E5B] text-white font-bold py-3 rounded-2xl text-sm shadow-md"
+                      >
+                        Envoyer pour vérification
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ---------------- MODE: OWNER CREATE LISTING (Écran 5) ---------------- */}
+              {mode === "owner" && (
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-bold text-[#0B6E5B]">Nouvelle annonce · Étape 3 sur 5</span>
+                      <button onClick={() => setMode("student")} className="text-xs text-slate-400 font-bold">✕</button>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mb-4 overflow-hidden">
+                      <div className="bg-[#0B6E5B] h-full w-3/5"></div>
+                    </div>
+
+                    <h2 className="text-xl font-extrabold text-slate-900">Photos et prix</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Ajoutez 3 à 10 photos nettes et une vidéo courte. Les annonces avec vidéo reçoivent 3× plus de demandes.
+                    </p>
+
+                    <div className="grid grid-cols-4 gap-2 mt-4">
+                      <div className="h-16 rounded-xl bg-emerald-100 flex flex-col items-center justify-center text-[10px] font-bold text-[#0B6E5B] border border-emerald-300">
+                        🖼️<span>Couverture</span>
+                      </div>
+                      <div className="h-16 rounded-xl bg-amber-100 flex items-center justify-center text-lg">🛏️</div>
+                      <div className="h-16 rounded-xl bg-indigo-100 flex items-center justify-center text-lg">🎥</div>
+                      <div className="h-16 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-[10px] text-slate-500 font-bold">
+                        +<span>Ajouter</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Titre de l'annonce</label>
+                        <input
+                          type="text"
+                          value={ownerTitle}
+                          onChange={(e) => setOwnerTitle(e.target.value)}
+                          className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600">Loyer mensuel (MAD)</label>
+                          <input
+                            type="number"
+                            value={ownerPrice}
+                            onChange={(e) => setOwnerPrice(e.target.value)}
+                            className="w-full mt-1 border border-[#0B6E5B] rounded-xl px-3 py-2 text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600">Caution (MAD)</label>
+                          <input
+                            type="number"
+                            value={ownerDeposit}
+                            onChange={(e) => setOwnerDeposit(e.target.value)}
+                            className="w-full mt-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs font-bold text-slate-700">Charges incluses (eau, Wi-Fi)</span>
+                        <input type="checkbox" checked={ownerCharges} onChange={(e) => setOwnerCharges(e.target.checked)} className="accent-[#0B6E5B] w-4 h-4" />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-700">Visite vidéo disponible</span>
+                        <input type="checkbox" checked={ownerVisio} onChange={(e) => setOwnerVisio(e.target.checked)} className="accent-[#0B6E5B] w-4 h-4" />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 bg-orange-50 border border-orange-200 p-3 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-orange-950">Gestionnaire de réservations</div>
+                        <div className="text-[11px] text-orange-800">2 visites à confirmer · 1 contrat à signer</div>
+                      </div>
+                      <span className="text-orange-700 font-bold">›</span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handlePublishListing}
+                    className="mt-4 w-full bg-[#0B6E5B] text-white font-bold py-3 rounded-2xl text-sm shadow-md"
+                  >
+                    Publier l'annonce dans le catalogue
+                  </button>
+                </div>
+              )}
+
+              {/* ---------------- MODE: STUDENT APP ---------------- */}
+              {mode === "student" && (
+                <>
+                  <div className="flex-1 overflow-y-auto no-scrollbar pb-20">
+                    {/* SUBSCREEN: LISTING DETAIL (Écran 7) */}
+                    {subScreen === "detail" && (
+                      <div>
+                        <div className="relative h-56">
+                          <img src={selectedListing.image} alt={selectedListing.title} className="w-full h-full object-cover" />
+                          <button
+                            onClick={() => setSubScreen(null)}
+                            className="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center font-bold shadow"
+                          >
+                            ←
+                          </button>
+                          <button
+                            onClick={(e) => toggleFavorite(selectedListing.id, e)}
+                            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow"
+                          >
+                            {favorites.includes(selectedListing.id) ? "❤️" : "🤍"}
+                          </button>
+                          <span className="absolute bottom-3 right-3 bg-black/70 text-white text-[11px] px-2.5 py-1 rounded-full font-semibold">
+                            🖼️ 1/8 · 🎥 Vidéo
+                          </span>
+                        </div>
+
+                        <div className="p-4">
+                          <span className="inline-flex items-center gap-1 bg-emerald-100 text-[#0B6E5B] text-[11px] font-bold px-2.5 py-1 rounded-full">
+                            ✓ Annonce vérifiée
+                          </span>
+                          <h1 className="text-xl font-extrabold text-slate-900 mt-2">{selectedListing.fullTitle}</h1>
+                          <p className="text-xs text-slate-500 mt-1">📍 {selectedListing.district}, {selectedListing.city} · {selectedListing.distance}</p>
+
+                          <div className="grid grid-cols-2 gap-2.5 mt-4">
+                            <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                              <div className="text-[11px] text-slate-500">Loyer mensuel</div>
+                              <div className="text-lg font-extrabold text-[#0B6E5B]">{selectedListing.price.toLocaleString("fr-FR")} MAD</div>
+                              <div className="text-[10px] text-slate-400">≈ {Math.round(selectedListing.price * 0.092)} € · {Math.round(selectedListing.price * 0.1)} $</div>
+                            </div>
+                            <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                              <div className="text-[11px] text-slate-500">Caution</div>
+                              <div className="text-lg font-extrabold text-slate-900">{selectedListing.deposit.toLocaleString("fr-FR")} MAD</div>
+                              <div className="text-[10px] text-emerald-600 font-semibold">Remboursable · 0 MAD frais</div>
+                            </div>
+                          </div>
+
+                          <div className="mt-4">
+                            <div className="text-xs font-bold text-slate-800 mb-2">Équipements</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {selectedListing.equipments.map((eq) => (
+                                <span key={eq} className="bg-white border border-slate-200 px-2.5 py-1 rounded-full text-[11px] font-medium text-slate-700">
+                                  {eq}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="mt-4 bg-white p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-10 h-10 rounded-full bg-[#0B6E5B] text-white font-bold flex items-center justify-center">
+                                {selectedListing.owner.name[0]}
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-slate-900 flex items-center gap-1">
+                                  {selectedListing.owner.name} <span className="text-[#0B6E5B]">✓</span>
+                                </div>
+                                <div className="text-[11px] text-slate-500">Propriétaire vérifiée · {selectedListing.owner.response}</div>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-xs font-extrabold text-amber-500">★ {selectedListing.owner.rating}</div>
+                              <div className="text-[10px] text-slate-400">{selectedListing.owner.reviews} avis</div>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 bg-white p-3.5 rounded-2xl border border-slate-200">
+                            <div className="text-xs font-bold text-slate-800 mb-1">Avis des anciens locataires</div>
+                            <div className="text-xs font-bold text-slate-900">{selectedListing.review.author} <span className="text-amber-500">★★★★★</span></div>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{selectedListing.review.text}</p>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5 mt-4">
+                            <button
+                              onClick={() => { setSubScreen(null); setStudentTab("messages"); }}
+                              className="py-3 rounded-2xl border-2 border-[#0B6E5B] text-[#0B6E5B] font-bold text-xs"
+                            >
+                              💬 Contacter
+                            </button>
+                            <button
+                              onClick={() => { setSubScreen(null); setStudentTab("messages"); }}
+                              className="py-3 rounded-2xl bg-[#0B6E5B] text-white font-bold text-xs"
+                            >
+                              📅 Planifier une visite
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SUBSCREEN: CONTRACT & PAYMENT (Écran 3) */}
+                    {subScreen === "contract" && (
+                      <div className="p-4">
+                        <button onClick={() => setSubScreen(null)} className="text-xs font-bold text-slate-600 mb-3">
+                          ← Retour aux messages
+                        </button>
+                        <h1 className="text-lg font-extrabold text-slate-900">Contrat & paiement</h1>
+
+                        <div className="mt-3 bg-white p-4 rounded-2xl border border-slate-200">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs font-bold text-slate-900">📄 Contrat de location</span>
+                            <span className="text-xs font-bold text-[#0B6E5B]">Lire</span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl mt-2 leading-relaxed">
+                            Entre Mme {selectedListing.owner.name} (bailleur) et M. Yassine Amrani (locataire). {selectedListing.title}, Agadir. Durée : 10 mois à compter du 01/09. Loyer : {selectedListing.price} MAD/mois...
+                          </p>
+                          <div className="mt-2.5 space-y-1.5">
+                            <div className="bg-emerald-50 text-emerald-900 px-3 py-1.5 rounded-xl text-xs font-bold flex justify-between">
+                              <span>Étudiant · Yassine</span><span>✓ Signé</span>
+                            </div>
+                            <div className="bg-emerald-50 text-emerald-900 px-3 py-1.5 rounded-xl text-xs font-bold flex justify-between">
+                              <span>Propriétaire · Samira</span><span>✓ Signé 12/08</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 bg-emerald-100/80 text-[#0B6E5B] px-3.5 py-2 rounded-xl text-xs font-bold">
+                          🔓 Paiement débloqué après double signature
+                        </div>
+
+                        <div className="mt-3 bg-white p-4 rounded-2xl border border-slate-200">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs font-bold text-slate-900">Montant à payer</span>
+                            <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
+                              {["MAD", "EUR", "USD"].map((c) => (
+                                <button
+                                  key={c}
+                                  onClick={() => setCurrency(c)}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                    currency === c ? "bg-[#0B6E5B] text-white" : "text-slate-600"
+                                  }`}
+                                >
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5 text-xs">
+                            <div className="flex justify-between text-slate-600">
+                              <span>Caution (remboursable)</span>
+                              <span className="font-bold text-slate-900">{formatPrice(selectedListing.deposit)}</span>
+                            </div>
+                            <div className="flex justify-between text-slate-600">
+                              <span>1er mois de loyer</span>
+                              <span className="font-bold text-slate-900">{formatPrice(selectedListing.price)}</span>
+                            </div>
+                            <div className="flex justify-between text-emerald-700 font-bold">
+                              <span>Frais de service étudiant</span>
+                              <span>{formatPrice(0)} (Gratuit)</span>
+                            </div>
+                            <div className="border-t border-slate-100 pt-2 flex justify-between items-baseline">
+                              <span className="font-extrabold text-slate-900">Total</span>
+                              <span className="text-xl font-extrabold text-[#0B6E5B]">
+                                {formatPrice(selectedListing.price + selectedListing.deposit)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                          <div className="text-xs font-bold text-slate-800">Mode de paiement</div>
+                          {["Carte bancaire (CMI / Visa / Mastercard)", "Virement bancaire", "Portefeuille mobile"].map((pm) => (
+                            <label key={pm} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="pm"
+                                checked={paymentMethod === pm}
+                                onChange={() => setPaymentMethod(pm)}
+                                className="accent-[#0B6E5B]"
+                              />
+                              <span>{pm}</span>
+                            </label>
+                          ))}
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setPaid(true);
+                            showToast("Paiement sécurisé confirmé ! Reçu téléchargeable.");
+                          }}
+                          className="mt-4 w-full bg-[#0B6E5B] text-white font-bold py-3 rounded-2xl text-sm shadow-md"
+                        >
+                          {paid ? "✓ Payé — Télécharger le reçu PDF" : `Payer ${formatPrice(selectedListing.price + selectedListing.deposit)}`}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* SUBSCREEN: JITSI VIDEO VISIT SIMULATION */}
+                    {subScreen === "videoCall" && (
+                      <div className="p-4 flex flex-col justify-between h-[660px] bg-slate-900 text-white">
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-full font-bold">
+                              ● Visite en direct · Jitsi Meet
+                            </span>
+                            <button onClick={() => setSubScreen(null)} className="text-xs bg-white/10 px-3 py-1 rounded-full">
+                              Fermer
+                            </button>
+                          </div>
+                          <h2 className="text-base font-bold mt-3">{selectedListing.title}</h2>
+                          <p className="text-xs text-slate-400">Avec {selectedListing.owner.name} (Propriétaire vérifiée)</p>
+                        </div>
+
+                        <div className="relative rounded-3xl overflow-hidden border border-white/15 h-80">
+                          <img src={selectedListing.image} alt="Visite vidéo" className="w-full h-full object-cover" />
+                          <div className="absolute bottom-3 left-3 bg-black/60 px-3 py-1 rounded-full text-xs">
+                            🎥 Visite du salon & balcon en direct
+                          </div>
+                          <div className="absolute top-3 right-3 w-20 h-24 rounded-2xl bg-slate-800 border-2 border-white flex flex-col items-center justify-center text-[10px]">
+                            <span>🧑‍🎓</span>
+                            <span className="mt-1 font-bold">Yassine</span>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-center gap-3 pb-4">
+                          <button className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center">🎤</button>
+                          <button className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center">📷</button>
+                          <button
+                            onClick={() => {
+                              setSubScreen("contract");
+                              showToast("Visite terminée ! Vous pouvez consulter le contrat.");
+                            }}
+                            className="px-5 h-11 rounded-full bg-rose-600 font-bold text-xs flex items-center"
+                          >
+                            Raccrocher & Voir contrat
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 1: EXPLORER (Écran 1) */}
+                    {!subScreen && studentTab === "explorer" && (
+                      <div className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs text-slate-500">Bonjour Yassine 👋</div>
+                            <div className="text-xl font-extrabold text-slate-900">Agadir ▾</div>
+                          </div>
+                          <button
+                            onClick={() => showToast("Alerte active : 3 nouvelles chambres à Founty")}
+                            className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center relative"
+                          >
+                            🔔
+                            <span className="w-2 h-2 rounded-full bg-orange-500 absolute top-2 right-2"></span>
+                          </button>
+                        </div>
+
+                        <div className="mt-3 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-sm">
+                          <span className="text-slate-400">🔍</span>
+                          <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Université Ibn Zohr, Universiapolis, quartier..."
+                            className="flex-1 text-xs outline-none bg-transparent"
+                          />
+                        </div>
+
+                        <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-3">
+                          {["Tous", "Chambre", "Studio", "Colocation"].map((t) => (
+                            <button
+                              key={t}
+                              onClick={() => setSelectedType(t)}
+                              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+                                selectedType === t
+                                  ? "bg-[#0B6E5B] text-white"
+                                  : "bg-white text-slate-700 border border-slate-200"
+                              }`}
+                            >
+                              {t === "Tous" ? "1 500–3 000 MAD" : t}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 bg-orange-50 border border-orange-200 rounded-2xl px-3.5 py-2 flex items-center justify-between text-xs">
+                          <span className="text-orange-900 font-medium">🔔 Alerte active · 3 nouvelles annonces</span>
+                          <button onClick={() => setSelectedType("Tous")} className="font-bold text-[#0B6E5B]">Voir</button>
+                        </div>
+
+                        <div className="flex items-center justify-between mt-4 mb-2.5">
+                          <span className="text-xs font-extrabold text-slate-900">{filteredListings.length} logements vérifiés</span>
+                          <div className="flex bg-white border border-slate-200 rounded-full p-0.5">
+                            <button
+                              onClick={() => setViewMode("list")}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                viewMode === "list" ? "bg-[#0B6E5B] text-white" : "text-slate-600"
+                              }`}
+                            >
+                              ☰ Liste
+                            </button>
+                            <button
+                              onClick={() => setViewMode("map")}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                viewMode === "map" ? "bg-[#0B6E5B] text-white" : "text-slate-600"
+                              }`}
+                            >
+                              🗺️ Carte
+                            </button>
+                          </div>
+                        </div>
+
+                        {viewMode === "map" ? (
+                          <div className="relative h-96 rounded-3xl bg-emerald-100/70 border border-emerald-200 overflow-hidden">
+                            <div className="absolute inset-0 opacity-30 bg-[radial-gradient(#0B6E5B_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                            <div className="absolute top-3 left-3 bg-white/90 px-3 py-1 rounded-full text-[11px] font-bold text-slate-700">
+                              🎓 Campus Ibn Zohr & Universiapolis
+                            </div>
+                            {filteredListings.map((item) => (
+                              <button
+                                key={item.id}
+                                style={{ top: item.coords.top, left: item.coords.left }}
+                                onClick={() => { setSelectedListing(item); setSubScreen("detail"); }}
+                                className="absolute -translate-x-1/2 -translate-y-1/2 bg-[#0B6E5B] text-white text-[11px] font-extrabold px-2.5 py-1 rounded-full shadow-lg hover:scale-105 transition"
+                              >
+                                {item.price} MAD
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-3.5">
+                            {filteredListings.map((item) => (
+                              <div
+                                key={item.id}
+                                onClick={() => { setSelectedListing(item); setSubScreen("detail"); }}
+                                className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm cursor-pointer hover:shadow-md transition"
+                              >
+                                <div className="relative h-40">
+                                  <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                                  <span className="absolute top-2.5 left-2.5 bg-white/95 text-[#0B6E5B] text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm">
+                                    ✓ Propriétaire vérifié
+                                  </span>
+                                  <button
+                                    onClick={(e) => toggleFavorite(item.id, e)}
+                                    className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 flex items-center justify-center shadow-sm text-xs"
+                                  >
+                                    {favorites.includes(item.id) ? "❤️" : "🤍"}
+                                  </button>
+                                </div>
+                                <div className="p-3.5">
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <h3 className="font-extrabold text-sm text-slate-900">{item.title}</h3>
+                                    <div className="text-sm font-extrabold text-[#0B6E5B] whitespace-nowrap">
+                                      {item.price.toLocaleString("fr-FR")} MAD<span className="text-[10px] text-slate-400 font-normal">/mois</span>
+                                    </div>
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 mt-0.5">📍 {item.distance}</p>
+                                  <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                    {item.tags.map((tag) => (
+                                      <span
+                                        key={tag}
+                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                          tag === "Visio"
+                                            ? "bg-emerald-50 text-[#0B6E5B]"
+                                            : "bg-slate-100 text-slate-700"
+                                        }`}
+                                      >
+                                        {tag === "Visio" ? "📹 Visio" : tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAB 2: FAVORIS */}
+                    {!subScreen && studentTab === "favoris" && (
+                      <div className="p-4">
+                        <h1 className="text-lg font-extrabold text-slate-900">Mes logements favoris</h1>
+                        <p className="text-xs text-slate-500 mb-3">Comparez vos coups de cœur sans frais d'agence.</p>
+                        {listings.filter((l) => favorites.includes(l.id)).length === 0 ? (
+                          <div className="bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border border-slate-200">
+                            Aucun favori pour le moment. Cliquez sur le cœur d'une annonce pour la sauvegarder.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {listings.filter((l) => favorites.includes(l.id)).map((item) => (
+                              <div
+                                key={item.id}
+                                onClick={() => { setSelectedListing(item); setSubScreen("detail"); }}
+                                className="bg-white p-3 rounded-2xl border border-slate-200 flex gap-3 cursor-pointer"
+                              >
+                                <img src={item.image} alt={item.title} className="w-20 h-20 rounded-xl object-cover" />
+                                <div className="flex-1">
+                                  <div className="text-xs font-extrabold text-slate-900">{item.title}</div>
+                                  <div className="text-[11px] text-slate-500 mt-0.5">{item.distance}</div>
+                                  <div className="text-sm font-extrabold text-[#0B6E5B] mt-2">{item.price} MAD/mois</div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAB 3: MESSAGES & VISITE VIDÉO (Écran 2) */}
+                    {!subScreen && studentTab === "messages" && (
+                      <div className="p-4 flex flex-col">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-full bg-[#0B6E5B] text-white font-bold flex items-center justify-center text-xs">
+                              SE
+                            </div>
+                            <div>
+                              <div className="text-xs font-extrabold text-slate-900">Samira El Idrissi ✓</div>
+                              <div className="text-[10px] text-emerald-600 font-semibold">● En ligne · Contact direct</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setSubScreen("videoCall")}
+                            className="bg-emerald-50 text-[#0B6E5B] px-2.5 py-1.5 rounded-xl text-xs font-bold"
+                          >
+                            📹 Visio
+                          </button>
+                        </div>
+
+                        <div className="mt-2.5 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl text-[11px] text-amber-900 font-medium">
+                          ⚠️ Ne payez jamais avant d'avoir visité et signé un contrat.
+                        </div>
+
+                        <div className="space-y-2 my-3">
+                          {messages.map((m, idx) => (
+                            <div
+                              key={idx}
+                              className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs ${
+                                m.from === "me"
+                                  ? "bg-[#0B6E5B] text-white ml-auto rounded-br-sm"
+                                  : "bg-white border border-slate-200 text-slate-800 rounded-bl-sm"
+                              }`}
+                            >
+                              {m.text}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Visit Scheduler Box */}
+                        <div className="bg-white border-2 border-[#0B6E5B]/30 rounded-2xl p-3.5">
+                          <div className="text-xs font-extrabold text-slate-900 mb-2">📅 Planifier une visite</div>
+                          <div className="grid grid-cols-2 gap-2 mb-2.5">
+                            {["Sur place", "Appel vidéo"].map((vm) => (
+                              <button
+                                key={vm}
+                                onClick={() => setVisitMode(vm)}
+                                className={`py-2 rounded-xl text-xs font-bold border ${
+                                  visitMode === vm
+                                    ? "border-[#0B6E5B] bg-emerald-50 text-[#0B6E5B]"
+                                    : "border-slate-200 text-slate-600"
+                                }`}
+                              >
+                                {vm === "Appel vidéo" ? "📹 Appel vidéo" : "🚶 Sur place"}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-1.5 mb-2">
+                            {["Lun 12", "Mar 13", "Mer 14", "Jeu 15"].map((d) => (
+                              <button
+                                key={d}
+                                onClick={() => setVisitDay(d)}
+                                className={`py-1.5 rounded-xl text-[11px] font-bold ${
+                                  visitDay === d ? "bg-[#0B6E5B] text-white" : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {d}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-1.5 mb-2">
+                            {["17:00", "18:30", "20:00"].map((h) => (
+                              <button
+                                key={h}
+                                onClick={() => setVisitTime(h)}
+                                className={`py-1.5 rounded-xl text-[11px] font-bold ${
+                                  visitTime === h ? "bg-[#0B6E5B] text-white" : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {h}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="text-[10px] text-slate-500 mb-2.5">
+                            🌍 {visitTime} Agadir = {visitTime === "18:30" ? "19:30" : visitTime} Paris (UTC+1 / +2)
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              onClick={() => {
+                                setMessages([...messages, { from: "me", text: `Demande confirmée : ${visitMode} le ${visitDay} à ${visitTime}.` }]);
+                                showToast(`Visite (${visitMode}) confirmée pour ${visitDay} à ${visitTime} !`);
+                              }}
+                              className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-xl text-xs"
+                            >
+                              Confirmer la demande
+                            </button>
+                            <button
+                              onClick={() => setSubScreen("contract")}
+                              className="bg-[#0B6E5B] text-white font-bold py-2 rounded-xl text-xs"
+                            >
+                              📄 Contrat & Paiement
+                            </button>
+                          </div>
+                        </div>
+
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!chatInput.trim()) return;
+                            setMessages([...messages, { from: "me", text: chatInput }]);
+                            setChatInput("");
+                          }}
+                          className="mt-2.5 flex gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            placeholder="Écrire un message..."
+                            className="flex-1 bg-white border border-slate-200 rounded-full px-3.5 py-2 text-xs outline-none"
+                          />
+                          <button type="submit" className="bg-[#0B6E5B] text-white px-3.5 rounded-full text-xs font-bold">
+                            Envoyer
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* TAB 4: MODE ÉTRANGER / GUIDE (Écran 4) */}
+                    {!subScreen && studentTab === "guide" && (
+                      <div className="p-4">
+                        <span className="text-[11px] font-bold bg-emerald-100 text-[#0B6E5B] px-2.5 py-0.5 rounded-full">
+                          🌍 Mode Étudiant International
+                        </span>
+                        <h1 className="text-lg font-extrabold text-slate-900 mt-1.5">Bienvenue au Maroc, Léa</h1>
+                        <p className="text-xs text-slate-500">Tout pour bien démarrer vos études à Agadir.</p>
+
+                        <div className="mt-3 bg-white p-3.5 rounded-2xl border border-slate-200">
+                          <div className="flex justify-between items-center mb-2">
+                            <span className="text-xs font-extrabold text-slate-900">Démarches & Documents requis</span>
+                            <span className="text-[11px] font-bold text-[#0B6E5B]">
+                              {Object.values(docsChecked).filter(Boolean).length}/4
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            {[
+                              { key: "passeport", title: "Passeport & visa étudiant", sub: "Valide 6 mois minimum" },
+                              { key: "attestation", title: "Attestation d'inscription", sub: "Délivrée par l'université" },
+                              { key: "carte", title: "Carte de résidence", sub: "Préfecture dans les 3 mois (bail officiel fourni)" },
+                              { key: "assurance", title: "Assurance santé", sub: "Obligatoire pour l'inscription" }
+                            ].map((doc) => (
+                              <label key={doc.key} className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={docsChecked[doc.key]}
+                                  onChange={() => setDocsChecked({ ...docsChecked, [doc.key]: !docsChecked[doc.key] })}
+                                  className="mt-0.5 accent-[#0B6E5B]"
+                                />
+                                <div>
+                                  <div className="text-xs font-bold text-slate-800">{doc.title}</div>
+                                  <div className="text-[10px] text-slate-500">{doc.sub}</div>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="mt-3">
+                          <div className="text-xs font-extrabold text-slate-900 mb-2">Guides de quartiers à Agadir</div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                              <div className="text-xs font-bold text-slate-900">Founty</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">Calme, près des facs · 1 500–2 200 MAD</div>
+                            </div>
+                            <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                              <div className="text-xs font-bold text-slate-900">Talborjt / Centre</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">Animé, commerces · 2 000–3 000 MAD</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                          <div className="text-xs font-extrabold text-slate-900">Transports & Services locaux</div>
+                          <div className="text-xs text-slate-700 flex justify-between">
+                            <span>🚌 Bus Alsa (carte étudiante)</span>
+                            <span className="font-bold">150 MAD/mois</span>
+                          </div>
+                          <div className="text-xs text-slate-700 flex justify-between">
+                            <span>🚕 Petit taxi (compteur)</span>
+                            <span className="font-bold">7–25 MAD</span>
+                          </div>
+                          <div className="text-xs text-slate-700 flex justify-between">
+                            <span>📶 Carte SIM & internet étudiant</span>
+                            <span className="font-bold">dès 50 MAD</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 5: PROFIL */}
+                    {!subScreen && studentTab === "profil" && (
+                      <div className="p-4">
+                        <div className="bg-white p-4 rounded-3xl border border-slate-200 text-center">
+                          <div className="w-16 h-16 rounded-full bg-[#0B6E5B] text-white text-xl font-extrabold flex items-center justify-center mx-auto">
+                            YA
+                          </div>
+                          <h2 className="text-base font-extrabold text-slate-900 mt-2">Yassine Amrani</h2>
+                          <span className="inline-block mt-1 bg-emerald-100 text-[#0B6E5B] text-[11px] font-bold px-3 py-0.5 rounded-full">
+                            ✓ Étudiant vérifié · Universiapolis / Ibn Zohr
+                          </span>
+                          <p className="text-xs text-slate-500 mt-2">yassine.amrani@etu.univ-ibnzohr.ac.ma</p>
+                        </div>
+
+                        <div className="mt-3 bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Frais d'inscription</span>
+                            <span className="font-bold text-[#0B6E5B]">0 MAD (100 % gratuit)</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Protection des données</span>
+                            <span className="font-bold text-slate-800">Conforme Loi 09-08</span>
+                          </div>
+                          <button
+                            onClick={() => setMode("onboarding")}
+                            className="w-full mt-2 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-800"
+                          >
+                            Revoir le parcours d'inscription & KYC
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Navigation Bar */}
+                  <div className="absolute bottom-0 inset-x-0 bg-white border-t border-slate-200 px-2 py-2 grid grid-cols-5 text-center">
+                    {[
+                      { id: "explorer", icon: "🔍", label: "Explorer" },
+                      { id: "favoris", icon: "🤍", label: "Favoris" },
+                      { id: "messages", icon: "💬", label: "Messages" },
+                      { id: "guide", icon: "🌍", label: "Guide" },
+                      { id: "profil", icon: "👤", label: "Profil" }
+                    ].map((nav) => (
+                      <button
+                        key={nav.id}
+                        onClick={() => { setSubScreen(null); setStudentTab(nav.id); }}
+                        className={`flex flex-col items-center py-1 rounded-xl text-[10px] font-bold ${
+                          studentTab === nav.id ? "text-[#0B6E5B]" : "text-slate-400"
+                        }`}
+                      >
+                        <span className="text-base">{nav.icon}</span>
+                        <span>{nav.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
